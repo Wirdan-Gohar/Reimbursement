@@ -71,6 +71,17 @@ h2 {
   min-width: 460px;
 }
 
+.header-tools {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.header-tools > button {
+  align-self: stretch;
+  min-width: 132px;
+}
+
 .identity-panel div,
 .profile-panel,
 .workspace {
@@ -538,6 +549,10 @@ button.secondary {
     min-width: 0;
   }
 
+  .header-tools {
+    display: grid;
+  }
+
   .controls-grid {
     grid-template-columns: repeat(2, minmax(150px, 1fr));
   }
@@ -553,6 +568,7 @@ button.secondary {
   }
 
   .identity-panel,
+  .header-tools,
   .controls-grid,
   .fuel-grid {
     grid-template-columns: 1fr;

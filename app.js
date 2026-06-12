@@ -469,31 +469,55 @@ function renderPrescriptionPreview() {
 }
 
 async function downloadReceipts(containerSelector, filename) {
-  if (!window.jspdf || !window.html2canvas) return alert("PDF download library did not load. Please check your internet connection and reload.");
+  const bytes = await createHtmlPagesPdfBytes(containerSelector);
+  if (!bytes) return;
+  saveBytes(bytes, filename, "application/pdf");
+}
+
+async function createHtmlPagesPdfBytes(containerSelector) {
+  if (!window.jspdf || !window.html2canvas) {
+    alert("PDF download library did not load. Please check your internet connection and reload.");
+    return null;
+  }
   const nodes = document.querySelectorAll(containerSelector);
-  if (!nodes.length) return alert("Please generate slips first.");
+  if (!nodes.length) {
+    alert("Please generate slips first.");
+    return null;
+  }
 
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF("p", "mm", "a4");
   let first = true;
 
   for (const node of nodes) {
-    const canvas = await html2canvas(node, { scale: 2, backgroundColor: "#ffffff" });
-    const img = canvas.toDataURL("image/png");
+    const canvas = await renderNodeToCanvas(node);
+    const img = canvasToJpeg(canvas);
     const width = doc.internal.pageSize.getWidth() - 20;
     const height = canvas.height * width / canvas.width;
     if (!first) doc.addPage();
-    doc.addImage(img, "PNG", 10, 10, width, Math.min(height, doc.internal.pageSize.getHeight() - 20));
+    doc.addImage(img, "JPEG", 10, 10, width, Math.min(height, doc.internal.pageSize.getHeight() - 20));
     first = false;
   }
 
-  doc.save(filename);
+  return doc.output("arraybuffer");
 }
 
 async function downloadReceiptGrid(containerSelector, filename, perPage) {
-  if (!window.jspdf || !window.html2canvas) return alert("PDF download library did not load. Please check your internet connection and reload.");
+  const bytes = await createReceiptGridPdfBytes(containerSelector, perPage);
+  if (!bytes) return;
+  saveBytes(bytes, filename, "application/pdf");
+}
+
+async function createReceiptGridPdfBytes(containerSelector, perPage) {
+  if (!window.jspdf || !window.html2canvas) {
+    alert("PDF download library did not load. Please check your internet connection and reload.");
+    return null;
+  }
   const nodes = [...document.querySelectorAll(containerSelector)];
-  if (!nodes.length) return alert("Please generate slips first.");
+  if (!nodes.length) {
+    alert("Please generate slips first.");
+    return null;
+  }
 
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF("p", "mm", "a4");
@@ -513,8 +537,8 @@ async function downloadReceiptGrid(containerSelector, filename, perPage) {
     const row = Math.floor(position / columns);
     const x = margin + col * (cellWidth + gap);
     const y = margin + row * (cellHeight + gap);
-    const canvas = await html2canvas(nodes[index], { scale: 2, backgroundColor: "#ffffff" });
-    const img = canvas.toDataURL("image/png");
+    const canvas = await renderNodeToCanvas(nodes[index]);
+    const img = canvasToJpeg(canvas);
     const imageRatio = canvas.height / canvas.width;
     let width = cellWidth;
     let height = width * imageRatio;
@@ -522,10 +546,69 @@ async function downloadReceiptGrid(containerSelector, filename, perPage) {
       height = cellHeight;
       width = height / imageRatio;
     }
-    doc.addImage(img, "PNG", x + (cellWidth - width) / 2, y, width, height);
+    doc.addImage(img, "JPEG", x + (cellWidth - width) / 2, y, width, height);
   }
 
-  doc.save(filename);
+  return doc.output("arraybuffer");
+}
+
+async function renderNodeToCanvas(node) {
+  const sandbox = document.createElement("div");
+  const clone = node.cloneNode(true);
+  const fallbackWidth = node.classList.contains("receipt") ? "80mm" : "760px";
+
+  sandbox.style.position = "fixed";
+  sandbox.style.left = "-10000px";
+  sandbox.style.top = "0";
+  sandbox.style.zIndex = "-1";
+  sandbox.style.width = fallbackWidth;
+  sandbox.style.background = "#ffffff";
+  sandbox.style.pointerEvents = "none";
+  sandbox.style.opacity = "1";
+
+  clone.style.display = "";
+  clone.style.visibility = "visible";
+  clone.style.opacity = "1";
+
+  sandbox.appendChild(clone);
+  document.body.appendChild(sandbox);
+
+  try {
+    await waitForImages(sandbox);
+    await new Promise(requestAnimationFrame);
+    const canvas = await html2canvas(clone, {
+      scale: 1.5,
+      backgroundColor: "#ffffff",
+      useCORS: true,
+      logging: false,
+      windowWidth: Math.max(document.documentElement.clientWidth, 1200)
+    });
+    if (!canvas.width || !canvas.height) {
+      throw new Error("A slip preview could not be rendered for PDF export.");
+    }
+    return canvas;
+  } finally {
+    sandbox.remove();
+  }
+}
+
+function waitForImages(root) {
+  const images = [...root.querySelectorAll("img")];
+  return Promise.all(images.map((img) => {
+    if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+    return new Promise((resolve) => {
+      img.addEventListener("load", resolve, { once: true });
+      img.addEventListener("error", resolve, { once: true });
+    });
+  }));
+}
+
+function canvasToJpeg(canvas) {
+  const image = canvas.toDataURL("image/jpeg", 0.92);
+  if (!image || image === "data:,") {
+    throw new Error("A slip preview could not be rendered for PDF export.");
+  }
+  return image;
 }
 
 function drawText(page, text, x, y, size = 10, options = {}) {
@@ -566,47 +649,46 @@ async function loadTemplate(path) {
 async function downloadStandardForm(kind, rows, filename) {
   if (!rows.length) return alert("Please generate the form first.");
   try {
-    const employee = getEmployee();
-    const doc = await loadTemplate(TEMPLATES[kind]);
-    const page = doc.getPages()[0];
-    const total = rows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
-
-    drawText(page, employee.name, 176, 650, 10);
-    drawText(page, displayDate(employee.date), 420, 650, 10);
-    drawText(page, employee.code, 176, 626, 10);
-    drawText(page, employee.company, 420, 626, 10);
-    drawText(page, employee.designation, 176, 599, 10);
-    drawText(page, employee.department, 420, 599, 10);
-
-    rows.slice(0, 10).forEach((row, index) => {
-      const y = 523 - index * 21;
-      drawText(page, index + 1, 104, y, 9);
-      drawText(page, row.description, 137, y, 9, { maxWidth: 272 });
-      drawText(page, money(row.amount, kind === "medical" ? 0 : 0), 437, y, 9);
-    });
-
-    drawText(page, money(total), 438, 313, 11);
-    drawWrapped(page, numberToWords(total), 176, 273, 66, 18, 10, 2);
-    drawText(page, displayDate(employee.date), 382, 192, 10);
-
-    if (kind === "medical") {
-      const name = $("medicalName").value.trim() || employee.name;
-      const date = $("medicalDate").value || employee.date;
-      const amount = Number($("medicalAmount").value || 0);
-
-      const prescriptionDoc = await loadTemplate(TEMPLATES.prescription);
-      fillPrescriptionAndInvoice(prescriptionDoc, name, date, amount);
-
-      const prescriptionPageIndexes = prescriptionDoc.getPages().map((_, index) => index);
-      const copiedPages = await doc.copyPages(prescriptionDoc, prescriptionPageIndexes);
-      copiedPages.forEach(p => doc.addPage(p));
-    }
-
+    const doc = await createStandardFormDoc(kind, rows, { includePrescription: kind === "medical" });
     const bytes = await doc.save();
     saveBytes(bytes, filename, "application/pdf");
   } catch (error) {
     alert(`Unable to create PDF: ${error.message}`);
   }
+}
+
+async function createStandardFormDoc(kind, rows, options = {}) {
+  const employee = getEmployee();
+  const doc = await loadTemplate(TEMPLATES[kind]);
+  const page = doc.getPages()[0];
+  const total = rows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+
+  drawText(page, employee.name, 176, 650, 10);
+  drawText(page, displayDate(employee.date), 420, 650, 10);
+  drawText(page, employee.code, 176, 626, 10);
+  drawText(page, employee.company, 420, 626, 10);
+  drawText(page, employee.designation, 176, 599, 10);
+  drawText(page, employee.department, 420, 599, 10);
+
+  rows.slice(0, 10).forEach((row, index) => {
+    const y = 523 - index * 21;
+    drawText(page, index + 1, 104, y, 9);
+    drawText(page, row.description, 137, y, 9, { maxWidth: 272 });
+    drawText(page, money(row.amount, kind === "medical" ? 0 : 0), 437, y, 9);
+  });
+
+  drawText(page, money(total), 438, 313, 11);
+  drawWrapped(page, numberToWords(total), 176, 273, 66, 18, 10, 2);
+  drawText(page, displayDate(employee.date), 382, 192, 10);
+
+  if (kind === "medical" && options.includePrescription) {
+    const prescriptionDoc = await createPrescriptionDoc();
+    const prescriptionPageIndexes = prescriptionDoc.getPages().map((_, index) => index);
+    const copiedPages = await doc.copyPages(prescriptionDoc, prescriptionPageIndexes);
+    copiedPages.forEach(p => doc.addPage(p));
+  }
+
+  return doc;
 }
 
 function fillPrescriptionAndInvoice(doc, name, date, amount) {
@@ -624,29 +706,7 @@ function fillPrescriptionAndInvoice(doc, name, date, amount) {
 async function downloadFuelForm() {
   if (!fuelRows.length) return alert("Please generate the fuel form first.");
   try {
-    const employee = getEmployee();
-    const total = Number($("fuelTotal").value || 0);
-    const doc = await loadTemplate(TEMPLATES.fuel);
-    const page = doc.getPages()[0];
-
-    drawText(page, employee.name, 144, 679, 10);
-    drawText(page, displayDate(employee.date), 380, 679, 10);
-    drawText(page, employee.code, 144, 649, 10);
-    drawText(page, employee.company, 380, 649, 10);
-    drawText(page, employee.designation, 144, 619, 10);
-    drawText(page, employee.department, 404, 619, 10);
-
-    const displayRows = getFuelDisplayRows(fuelRows);
-    displayRows.forEach((row, index) => {
-      const y = 541 - index * 25.5;
-      drawText(page, row.description, 86, y, 9, { maxWidth: 282 });
-      drawText(page, row.month, 373, y, 8);
-      drawText(page, money(row.amount, 2), 457, y, 9);
-    });
-
-    drawWrapped(page, numberToWords(total), 170, 377, 44, 18, 10, 2);
-    drawText(page, money(total, 2), 454, 377, 11);
-
+    const doc = await createFuelFormDoc();
     const bytes = await doc.save();
     saveBytes(bytes, "fuel-reimbursement-filled.pdf", "application/pdf");
   } catch (error) {
@@ -654,19 +714,97 @@ async function downloadFuelForm() {
   }
 }
 
+async function createFuelFormDoc() {
+  const employee = getEmployee();
+  const total = Number($("fuelTotal").value || 0);
+  const doc = await loadTemplate(TEMPLATES.fuel);
+  const page = doc.getPages()[0];
+
+  drawText(page, employee.name, 145, 672, 9);
+  drawText(page, displayDate(employee.date), 379, 672, 9);
+  drawText(page, employee.code, 145, 647, 9);
+  drawText(page, employee.company, 379, 647, 9);
+  drawText(page, employee.designation, 145, 622, 9);
+  drawText(page, employee.department, 403, 622, 9);
+
+  const displayRows = getFuelDisplayRows(fuelRows);
+  displayRows.forEach((row, index) => {
+    const y = 566 - index * 25.5;
+    drawText(page, row.description, 86, y, 8.5, { maxWidth: 282 });
+    drawText(page, row.month, 373, y, 7.5);
+    drawText(page, money(row.amount, 2), 457, y, 8.5);
+  });
+
+  drawWrapped(page, numberToWords(total), 169, 366, 44, 18, 9, 2);
+  drawText(page, money(total, 2), 455, 366, 10);
+
+  return doc;
+}
+
 async function downloadPrescription() {
   try {
-    const doc = await loadTemplate(TEMPLATES.prescription);
-    const name = $("medicalName").value.trim() || getEmployee().name;
-    const date = $("medicalDate").value || getEmployee().date;
-    const amount = Number($("medicalAmount").value || 0);
-
-    fillPrescriptionAndInvoice(doc, name, date, amount);
-
+    const doc = await createPrescriptionDoc();
     const bytes = await doc.save();
     saveBytes(bytes, "prescription-medical-bill-filled.pdf", "application/pdf");
   } catch (error) {
     alert(`Unable to create prescription PDF: ${error.message}`);
+  }
+}
+
+async function createPrescriptionDoc() {
+  const doc = await loadTemplate(TEMPLATES.prescription);
+  const name = $("medicalName").value.trim() || getEmployee().name;
+  const date = $("medicalDate").value || getEmployee().date;
+  const amount = Number($("medicalAmount").value || 0);
+
+  fillPrescriptionAndInvoice(doc, name, date, amount);
+  return doc;
+}
+
+async function appendDocument(targetDoc, source) {
+  if (!source) throw new Error("A PDF section could not be created.");
+  const sourceDoc = typeof source.getPages === "function" ? source : await PDFLib.PDFDocument.load(source);
+  const pageIndexes = sourceDoc.getPages().map((_, index) => index);
+  const pages = await targetDoc.copyPages(sourceDoc, pageIndexes);
+  pages.forEach(page => targetDoc.addPage(page));
+}
+
+async function downloadAllDocuments() {
+  if (!window.PDFLib || !window.jspdf || !window.html2canvas) {
+    return alert("PDF libraries did not load. Please check your internet connection and reload.");
+  }
+  if (!entertainmentRows.length) generateEntertainment();
+  if (!fuelRows.length) generateFuel();
+  if (!medicalRows.length) generateMedical();
+
+  const button = $("downloadAll");
+  const originalText = button.textContent;
+  button.disabled = true;
+  button.textContent = "Preparing...";
+
+  try {
+    const combined = await PDFLib.PDFDocument.create();
+    const entertainmentForm = await createStandardFormDoc("entertainment", formRowsFromEntertainment(entertainmentRows));
+    const entertainmentSlips = await createReceiptGridPdfBytes("#entReceipts .receipt", 4);
+    const fuelForm = await createFuelFormDoc();
+    const fuelSlips = await createHtmlPagesPdfBytes("#fuelReceipts .fuel-page");
+    const medicalForm = await createStandardFormDoc("medical", medicalRows);
+    const prescription = await createPrescriptionDoc();
+
+    await appendDocument(combined, entertainmentForm);
+    await appendDocument(combined, entertainmentSlips);
+    await appendDocument(combined, fuelForm);
+    await appendDocument(combined, fuelSlips);
+    await appendDocument(combined, medicalForm);
+    await appendDocument(combined, prescription);
+
+    const bytes = await combined.save();
+    saveBytes(bytes, "all-reimbursements-combined.pdf", "application/pdf");
+  } catch (error) {
+    alert(`Unable to create combined PDF: ${error.message}`);
+  } finally {
+    button.disabled = false;
+    button.textContent = originalText;
   }
 }
 
@@ -709,6 +847,7 @@ function bindEvents() {
   $("generateMedical").addEventListener("click", generateMedical);
   $("downloadPrescription").addEventListener("click", downloadPrescription);
   $("downloadMedicalForm").addEventListener("click", () => downloadStandardForm("medical", medicalRows, "medical-reimbursement-filled.pdf"));
+  $("downloadAll").addEventListener("click", downloadAllDocuments);
 }
 
 setMonthlyDefaults();
