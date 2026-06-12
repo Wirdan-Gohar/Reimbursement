@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Petrol Receipts Generator — Varied Amounts</title>
+    <style>
+        :root {
+            --muted: #666;
+            --accent: #ef3b2d;
+            --paper-margin: 18mm;
+        }
+
+        body {
+            font-family: Inter, Arial, sans-serif;
+            margin: 16px;
+            background: #f3f4f6;
+            color: #111;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 360px 1fr;
+            gap: 20px;
+        }
+
+        .panel {
+            background: #fff;
+            border-radius: 10px;
+            padding: 16px;
+            box-shadow: 0 6px 20px rgba(16, 24, 40, 0.06);
+        }
+
+        h1 {
+            margin: 0 0 12px;
+            font-size: 18px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            margin: 8px 0 4px;
+            color: var(--muted);
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 8px 10px;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            font-size: 14px;
+        }
+
+        .row {
+            display: flex;
+            gap: 8px;
+        }
+
+        button {
+            background: #0f62fe;
+            color: white;
+            border: none;
+            padding: 10px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            margin-top: 12px;
+        }
+
+        button.secondary {
+            background: #111827;
+        }
+
+        .note {
+            font-size: 12px;
+            color: var(--muted);
+            margin-top: 8px;
+        }
+
+        /* preview / print area */
+        .page {
+            width: 210mm;
+            margin: 0 auto 16px;
+            padding: var(--paper-margin);
+            background: white;
+            box-shadow: 0 8px 30px rgba(2, 6, 23, 0.08);
+            box-sizing: border-box;
+            border-radius: 6px;
+        }
+
+        .receipts-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .receipt {
+            border: 1px dashed #d1d5db;
+            padding: 10px;
+            border-radius: 8px;
+            position: relative;
+            min-height: 120px;
+            font-size: 13px;
+            background: linear-gradient(180deg, #fff, #fafafa);
+        }
+
+        .brand {
+            font-weight: 800;
+            color: var(--accent);
+            font-size: 15px;
+        }
+
+        .muted {
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .line {
+            height: 1px;
+            background: #eee;
+            margin: 8px 0;
+        }
+
+        .total {
+            position: absolute;
+            right: 10px;
+            bottom: 10px;
+            font-weight: 800;
+            font-size: 14px;
+        }
+
+        /* --- NEW STYLE FOR LOGO --- */
+        .receipt-logo {
+            max-width: 80px;
+            max-height: 40px;
+            object-fit: contain;
+            margin-bottom: 5px;
+        }
+
+        @media print {
+            body {
+                margin: 0;
+                background: #fff;
+            }
+
+            .container>.panel:first-child {
+                display: none;
+            }
+
+            /* hide controls when printing */
+            .page {
+                box-shadow: none;
+                margin: 0;
+                border-radius: 0;
+                page-break-after: always;
+            }
+
+            .receipt {
+                border: 1px solid #ddd;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="panel">
+            <h1>Petrol Receipts Generator — Varied</h1>
+
+            <label>Station Brand (for Logo)</label>
+            <select id="brandLogo">
+                <option value="none" selected>None</option>
+                <option value="shell">Shell</option>
+                <option value="pso">PSO</option>
+            </select>
+
+            <label>Station Name</label>
+            <input id="stationName" value="Shell Service Station" />
+
+            <label>Station Address</label>
+            <input id="stationAddress" value="Gulberg, Lahore" />
+
+            <div class="row">
+                <div>
+                    <label>From Date</label>
+                    <input id="fromDate" type="date" />
+                </div>
+                <div>
+                    <label>To Date</label>
+                    <input id="toDate" type="date" />
+                </div>
+            </div>
+
+            <div class="row">
+                <div>
+                    <label>Total Bill (Rs)</label>
+                    <input id="totalAmount" type="number" min="0" step="0.01" value="54000" />
+                </div>
+                <div>
+                    <label>Price per Litre (Rs)</label>
+                    <input id="pricePerLitre" type="number" min="0" step="0.01" value="268.68" />
+                </div>
+            </div>
+
+            <label>Number of Receipts</label>
+            <input id="numReceipts" type="number" min="1" value="8" />
+
+            <label>Variation Level (how much receipts can vary)</label>
+            <select id="variation">
+                <option value="0.15">Low (±15%)</option>
+                <option value="0.30" selected>Medium (±30%)</option>
+                <option value="0.50">High (±50%)</option>
+            </select>
+
+            <div style="display:flex; gap:8px;">
+                <button id="generateBtn">Generate Receipts</button>
+                <button id="printBtn" class="secondary">Print / Save as PDF</button>
+            </div>
+
+            <div class="note">
+                Variation distributes amounts randomly around the average but the total will always match exactly.
+            </div>
+        </div>
+
+        <div class="panel">
+            <h1>Preview</h1>
+            <div id="output" class="print-area">
+                <div style="color:var(--muted)">No receipts yet — fill the form and click Generate.</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- NEW: LOGO DATA ---
+        // Logos are stored as Base64 data URLs to keep this file self-contained
+        const LOGOS = {
+            shell: './SHELL.png',
+            pso: './PSO.png'
+        };
+
+        // helpers
+        function formatDate(d) {
+            const dd = String(d.getDate()).padStart(2, '0');
+            const m = d.toLocaleString('en-GB', { month: 'short' });
+            return `${dd}-${m}-${d.getFullYear()}`;
+        }
+        function randomTime() { const hh = String(Math.floor(Math.random() * 13) + 8).padStart(2, '0'); const mm = String(Math.floor(Math.random() * 60)).padStart(2, '0'); const ss = String(Math.floor(Math.random() * 60)).padStart(2, '0'); return `${hh}:${mm}:${ss}`; }
+        function randNormal() { // approximate normal via sum of uniforms (Box-Muller not necessary)
+            return (Math.random() + Math.random() + Math.random()) / 3; // mean ~0.5
+        }
+        function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+        function pad(n, len = 3) { return String(n).padStart(len, '0'); }
+        function rnd2(x) { return Math.round(x * 100) / 100; }
+        function rnd3(x) { return Math.round(x * 1000) / 1000; }
+
+        document.getElementById('generateBtn').addEventListener('click', function () {
+            const stationName = document.getElementById('stationName').value.trim() || 'Shell Service Station';
+            const address = document.getElementById('stationAddress').value.trim() || '';
+            const fromVal = document.getElementById('fromDate').value;
+            const toVal = document.getElementById('toDate').value;
+            const total = parseFloat(document.getElementById('totalAmount').value) || 0;
+            const price = parseFloat(document.getElementById('pricePerLitre').value) || 0;
+            const nRaw = parseInt(document.getElementById('numReceipts').value) || 1;
+            const variation = parseFloat(document.getElementById('variation').value);
+
+            // --- NEW: Read brand and get logo HTML ---
+            const brand = document.getElementById('brandLogo').value;
+            const logoUrl = LOGOS[brand] || '';
+            const logoHtml = logoUrl ? `<img src="${logoUrl}" alt="${brand} logo" class="receipt-logo" />` : '';
+
+            if (!fromVal || !toVal) { alert('Please select both From and To dates.'); return; }
+            const fromD = new Date(fromVal + 'T00:00:00');
+            const toD = new Date(toVal + 'T23:59:59');
+            if (fromD > toD) { alert('From date must be before To date.'); return; }
+            if (total <= 0 || price <= 0) { alert('Total amount and price per litre must be positive.'); return; }
+            const n = Math.max(1, nRaw);
+
+            // generate random weights centered at 1 with controlled spread
+            // We'll create weights w_i = 1 + (u_i - 0.5)*2*variationFactor, where u_i ~ triangular-ish
+            // That means each receipt varies roughly ±variation fraction around average.
+            const weights = [];
+            for (let i = 0; i < n; i++) {
+                // use a pseudo-normal seed to avoid extremes
+                const u = randNormal(); // ~0..1 (mean 0.5)
+                // map to [-1,1], multiply by variation
+                const delta = (u - 0.5) * 2 * variation;
+                // base weight ~1 + delta; clamp to avoid negative or near-zero
+                const w = clamp(1 + delta, 0.2, 1 + variation * 2);
+                weights.push(w);
+            }
+            // scale weights so sum(weights) * avg = total -> amounts = (weights / sumWeights) * total
+            const sumW = weights.reduce((a, b) => a + b, 0);
+            const rawAmounts = weights.map(w => (w / sumW) * total);
+
+            // round each to 2 decimals (paise) and correct rounding error on last item
+            const rounded = rawAmounts.map(a => rnd2(a));
+            let sumRounded = rounded.reduce((a, b) => a + b, 0);
+            const diff = rnd2(total - sumRounded);
+            rounded[rounded.length - 1] = rnd2(rounded[rounded.length - 1] + diff);
+            // if rounding created zero or negative (very unlikely), fix by distributing small corrections
+            for (let i = 0; i < rounded.length; i++) {
+                if (rounded[i] <= 0) {
+                    rounded[i] = rnd2(Math.max(1, Math.abs(rounded[i]) + 10));
+                }
+            }
+
+            // create receipts with dates evenly spaced
+            const spanMs = toD.getTime() - fromD.getTime();
+            const stepMs = n > 1 ? spanMs / (n - 1) : 0;
+            const receipts = [];
+            for (let i = 0; i < n; i++) {
+                const t = fromD.getTime() + Math.round(stepMs * i);
+                const dt = new Date(t);
+                const dateStr = formatDate(dt) + ' ' + randomTime();
+                const amt = rounded[i];
+                const liters = rnd3(amt / price);
+                const receiptNo = `RCPT-${dt.getFullYear()}${pad(dt.getMonth() + 1, 2)}${pad(dt.getDate(), 2)}-${pad(Math.floor(Math.random() * 900) + 100, 3)}${i}`;
+                const txn = `TXN${Math.floor(Math.random() * 90000000) + 10000000}`;
+                receipts.push({
+                    receiptNo, txn, dateStr, nozzle: Math.floor(Math.random() * 6) + 1,
+                    amount: amt, pricePerLitre: price, liters
+                });
+            }
+
+            // ensure total matches exactly (last correction already applied) — re-check and force adjust last if needed
+            const finalSum = receipts.reduce((s, r) => s + r.amount, 0);
+            const finalDiff = rnd2(total - finalSum);
+            if (Math.abs(finalDiff) > 0) {
+                receipts[receipts.length - 1].amount = rnd2(receipts[receipts.length - 1].amount + finalDiff);
+                receipts[receipts.length - 1].liters = rnd3(receipts[receipts.length - 1].amount / receipts[receipts.length - 1].pricePerLitre);
+            }
+
+            // render pages: 4 per page
+            const output = document.getElementById('output');
+            output.innerHTML = '';
+            const perPage = 4;
+            for (let p = 0; p < Math.ceil(receipts.length / perPage); p++) {
+                const page = document.createElement('div'); page.className = 'page';
+                const header = document.createElement('div'); header.style.display = 'flex'; header.style.justifyContent = 'space-between'; header.style.marginBottom = '8px';
+
+                // --- MODIFIED: Add logo to page header ---
+                header.innerHTML = `<div>${logoHtml}<div class="brand">${stationName}</div><div class="muted">${address}</div></div><div class="muted">Generated: ${formatDate(new Date())}</div>`;
+                page.appendChild(header);
+
+                const grid = document.createElement('div'); grid.className = 'receipts-grid';
+                const start = p * perPage; const end = Math.min(start + perPage, receipts.length);
+                for (let i = start; i < end; i++) {
+                    const r = receipts[i];
+                    const rc = document.createElement('div'); rc.className = 'receipt';
+
+                    // --- MODIFIED: Add logo to individual receipt ---
+                    rc.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+                    <div>
+                        ${logoHtml}
+                        <div class="brand">${stationName}</div>
+                        <div class="muted">${address}</div>
+                    </div>
+                    <div class="muted">Nozzle: ${r.nozzle}</div>
+                </div>
+                <div style="margin-top:8px;font-size:12px;">
+                    <div class="muted">Receipt No: <strong>${r.receiptNo}</strong></div>
+                    <div class="muted">TXN: ${r.txn}</div>
+                    <div class="line"></div>
+                    <div>Fuel: Petrol (MS)</div>
+                    <div class="muted">Date: ${r.dateStr}</div>
+                    <div>Litres: <strong>${r.liters}</strong> L</div>
+                    <div class="muted">Price/L: Rs ${Number(r.pricePerLitre).toFixed(2)}</div>
+                </div>
+                <div class="total">Rs ${Number(r.amount).toFixed(2)}</div>
+                <div style="left:10px;bottom:10px;" class="muted">Computer generated receipt</div>
+                `;
+                    grid.appendChild(rc);
+                }
+                page.appendChild(grid);
+
+                const footer = document.createElement('div'); footer.style.marginTop = '10px'; footer.className = 'muted';
+                footer.innerText = `Page ${p + 1} — receipts ${start + 1} to ${end}`;
+                page.appendChild(footer);
+
+                output.appendChild(page);
+            }
+
+            // scroll preview into view
+            output.scrollIntoView({ behavior: 'smooth' });
+        });
+
+        document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+        // default date values (ex: Oct 14 -> Nov 14 current year)
+        (function setDefaults() {
+            const now = new Date(); const y = now.getFullYear();
+            let d1 = new Date(y, 9, 14); let d2 = new Date(y, 10, 14);
+            if (now > d2) { d1.setFullYear(y + 1); d2.setFullYear(y + 1); }
+            function iso(d) { return d.toISOString().slice(0, 10); }
+            document.getElementById('fromDate').value = iso(d1);
+            document.getElementById('toDate').value = iso(d2);
+        })();
+    </script>
+</body>
+
+</html>

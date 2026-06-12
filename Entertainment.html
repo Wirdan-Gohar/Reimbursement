@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thermal Receipt Generator</title>
+    <style>
+        body {
+            font-family: "Courier New", monospace;
+            background: #f4f4f4;
+            color: #000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        h1 {
+            margin-bottom: 20px;
+        }
+
+        .controls {
+            margin-bottom: 20px;
+            text-align: center;
+            background: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        input[type="number"],
+        input[type="date"] {
+            padding: 8px;
+            margin: 5px;
+            width: 140px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+
+        button {
+            padding: 8px 15px;
+            cursor: pointer;
+            border: 1px solid #000;
+            background: #fff;
+            transition: 0.2s;
+            margin: 5px;
+            border-radius: 4px;
+        }
+
+        button:hover {
+            background: #000;
+            color: #fff;
+        }
+
+        .receipts {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 20px;
+            width: 100%;
+        }
+
+        /* Receipt Styling */
+        .receipt {
+            width: 80mm;
+            /* Standard receipt width */
+            background: #fff;
+            color: #000;
+            border: 1px dashed #000;
+            padding: 10px;
+            box-sizing: border-box;
+            font-size: 13px;
+            /* Smaller, more realistic font */
+        }
+
+        .center {
+            text-align: center;
+        }
+
+        .items {
+            margin: 10px 0;
+        }
+
+        hr {
+            border: none;
+            border-top: 1px dashed #000;
+            margin: 8px 0;
+        }
+
+        .total {
+            font-weight: bold;
+        }
+
+        .footer {
+            text-align: center;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+
+        /* New styles for item/qty/price columns */
+        .item-header,
+        .item-row {
+            display: grid;
+            grid-template-columns: 50% 15% 35%;
+            /* Name, Qty, Price */
+            gap: 5px;
+            margin-bottom: 2px;
+        }
+
+        .item-header span {
+            font-weight: bold;
+        }
+
+        .item-row span:nth-child(2),
+        .item-header span:nth-child(2) {
+            text-align: center;
+            /* Center Qty */
+        }
+
+        .item-row span:last-child,
+        .item-header span:last-child {
+            text-align: right;
+            /* Right-align Price */
+        }
+
+        /* Style for Subtotal, Tax, etc. */
+        .item-summary {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 2px;
+        }
+    </style>
+</head>
+
+<body onload="setDefaultDates()">
+
+    <h1>Restaurant Receipt Generator</h1>
+
+    <div class="controls">
+        <input type="date" id="startDateInput" title="Start Date">
+        <input type="date" id="endDateInput" title="End Date">
+        <input type="number" id="totalBill" placeholder="Total Bill (Rs)">
+        <input type="number" id="numReceipts" placeholder="No. of Receipts">
+        <button onclick="generateReceipts()">Generate</button>
+        <button onclick="downloadPDF()">Download as PDF</button>
+    </div>
+
+    <div class="receipts" id="receiptsContainer"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <script>
+        // Helper function to format date objects as YYYY-MM-DD
+        function formatDate(date) {
+            const yyyy = date.getFullYear();
+            const mm = String(date.getMonth() + 1).padStart(2, '0'); // Months are 0-indexed
+            const dd = String(date.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        // New function to set the default dates
+        function setDefaultDates() {
+            const today = new Date();
+            const currentYear = today.getFullYear();
+            const currentMonth = today.getMonth(); // 0-indexed (Jan=0, Dec=11)
+
+            // 1. Calculate End Date (12th of current month)
+            // If today is Dec 12, 2025, end date is Dec 12, 2025
+            const endDate = new Date(currentYear, currentMonth, 12);
+            document.getElementById('endDateInput').value = formatDate(endDate);
+
+
+            // 2. Calculate Start Date (13th of previous month)
+            // If current month is Jan (0), previous month is Dec (11) of previous year.
+            const previousMonth = (currentMonth === 0) ? 11 : currentMonth - 1;
+            const startYear = (currentMonth === 0) ? currentYear - 1 : currentYear;
+
+            // Note: Setting the day to 13 automatically handles month and year rollovers
+            const startDate = new Date(startYear, previousMonth, 13);
+            document.getElementById('startDateInput').value = formatDate(startDate);
+        }
+
+        // --- RESTAURANT DATA (UNCHANGED) ---
+        const restaurants = [
+            { name: "KFC", isDesi: false, items: [{ name: "Zinger Burger", price: [550, 600] }, { name: "Chicken Bucket", price: [1200, 1800] }, { name: "Fries", price: [150, 200] }, { name: "Pepsi", price: [100, 150] }] },
+            { name: "Monal Lahore", isDesi: true, items: [{ name: "Chicken Karahi", price: [1200, 1800] }, { name: "Mutton Handi", price: [2500, 3200] }, { name: "Garlic Naan", price: [90, 150] }, { name: "Mint Margarita", price: [300, 500] }] },
+            { name: "Brim Lahore", isDesi: false, items: [{ name: "Steak", price: [1800, 4200] }, { name: "Pasta Alfredo", price: [900, 1300] }, { name: "French Fries", price: [150, 200] }, { name: "Lemonade", price: [150, 250] }] },
+            { name: "Cheezious", isDesi: false, items: [{ name: "Crown Crust Pizza", price: [1200, 2100] }, { name: "Loaded Fries", price: [250, 400] }, { name: "Cheese Sticks", price: [200, 350] }, { name: "Soft Drink", price: [100, 150] }] },
+            { name: "Kababjees", isDesi: true, items: [{ name: "Chicken Malai Boti", price: [800, 1200] }, { name: "Seekh Kabab", price: [900, 1400] }, { name: "Paratha", price: [100, 150] }, { name: "Raita", price: [100, 150] }] },
+            { name: "Salt Bae Steakhouse", isDesi: false, items: [{ name: "Tomahawk Steak", price: [3200, 4200] }, { name: "Mashed Potatoes", price: [250, 350] }, { name: "Soft Drink", price: [100, 150] }, { name: "Brownie", price: [200, 400] }] },
+            { name: "Butt Karahi", isDesi: true, items: [{ name: "Chicken Karahi", price: [1200, 1800] }, { name: "Roti", price: [80, 150] }, { name: "Raita", price: [100, 150] }, { name: "Cold Drink", price: [100, 150] }] },
+            { name: "Arcadian Cafe", isDesi: false, items: [{ name: "Parmesan Chicken", price: [900, 1300] }, { name: "Creamy Pasta", price: [800, 1200] }, { name: "Mocktail", price: [250, 350] }, { name: "Molten Lava Cake", price: [250, 400] }] },
+            { name: "Spice Bazaar", isDesi: true, items: [{ name: "Chicken Biryani", price: [500, 900] }, { name: "Chapli Kabab", price: [300, 500] }, { name: "Raita", price: [100, 150] }, { name: "Mint Drink", price: [100, 150] }] },
+            { name: "OPTp", isDesi: false, items: [{ name: "Crispy Chicken Burger", price: [500, 700] }, { name: "Fries", price: [150, 200] }, { name: "Pepsi", price: [100, 150] }, { name: "Chicken Wings", price: [500, 800] }] }
+        ];
+        // --- END RESTAURANT DATA ---
+
+
+        // --- DATE AND PRICE HELPERS (MOSTLY UNCHANGED) ---
+        function randomDateBetween(start, end) {
+            const diff = end.getTime() - start.getTime();
+            const newDiff = Math.random() * diff;
+            return new Date(start.getTime() + newDiff);
+        }
+
+        function getRandomPrice(range) {
+            // Get a random price within the range, rounded to nearest 5
+            const price = range[0] + Math.random() * (range[1] - range[0]);
+            return Math.round(price / 5) * 5;
+        }
+
+        function allocateTargetTotals(total, count) {
+            const avg = total / count;
+            const targets = [];
+            let remaining = total;
+
+            for (let i = 0; i < count; i++) {
+                let target;
+                if (i < count - 1) {
+                    const wiggle = avg * 0.2 * (Math.random() * 2 - 1);
+                    target = Math.max(100, Math.round(avg + wiggle));
+                    target = Math.min(target, remaining);
+                } else {
+                    target = remaining;
+                }
+
+                targets.push(target);
+                remaining -= target;
+            }
+
+            const actualSum = targets.reduce((a, b) => a + b, 0);
+            if (actualSum !== total) {
+                targets[targets.length - 1] += (total - actualSum);
+            }
+
+            return targets;
+        }
+
+        function calculateReceiptTotals(subtotal, serviceRate, taxRate) {
+            const serviceCharge = Math.round(subtotal * serviceRate);
+            const taxAmount = Math.round((subtotal + serviceCharge) * taxRate);
+            const total = subtotal + serviceCharge + taxAmount;
+            return { subtotal, serviceCharge, taxAmount, total };
+        }
+        // --- END DATE AND PRICE HELPERS ---
+
+
+        // --- GENERATE RECEIPTS LOGIC (UPDATED WITH TOLERANCE CHECK) ---
+        function generateReceipts() {
+            const totalBill = parseFloat(document.getElementById('totalBill').value);
+            const numReceipts = parseInt(document.getElementById('numReceipts').value);
+            const startDateStr = document.getElementById('startDateInput').value;
+            const endDateStr = document.getElementById('endDateInput').value;
+
+            const container = document.getElementById('receiptsContainer');
+            container.innerHTML = "";
+
+            // Input Validation
+            if (!totalBill || !numReceipts || totalBill < 100 || numReceipts < 1 || !startDateStr || !endDateStr) {
+                alert("Please enter a valid total bill (>= 100), number of receipts (>= 1), and valid start/end dates.");
+                return;
+            }
+
+            // Convert to Date objects for calculation
+            const startDate = new Date(startDateStr);
+            const endDate = new Date(endDateStr);
+
+            if (startDate.getTime() >= endDate.getTime()) {
+                alert("Start Date must be before End Date.");
+                return;
+            }
+
+            const targetTotals = allocateTargetTotals(totalBill, numReceipts);
+            let overallActualTotal = 0;
+
+            for (let i = 0; i < numReceipts; i++) {
+                const rest = restaurants[Math.floor(Math.random() * restaurants.length)];
+                const targetTotal = targetTotals[i];
+                const paymentType = Math.random() > 0.5 ? "ATM Card" : "Cash";
+
+                // Use the user-defined date range
+                const date = randomDateBetween(startDate, endDate).toLocaleDateString('en-GB');
+
+                // 1. Determine service and tax rates
+                const serviceRate = rest.isDesi ? 0.10 : 0;
+                const taxRate = Math.random() > 0.5 ? 0.15 : 0.05;
+
+                let currentSubtotal = 0;
+                let usedItems = [];
+                let availableItems = [...rest.items].map(item => ({ ...item, unitPrice: getRandomPrice(item.price), qty: 0 }));
+                const MAX_ITERATIONS = 50;
+                let attempts = 0;
+
+                const tolerance = Math.max(5, targetTotal * 0.01);
+
+                // Start with a base of 1-2 random items
+                const initialItemCount = Math.floor(Math.random() * 2) + 1;
+                let initialItems = [];
+                for (let k = 0; k < initialItemCount && availableItems.length > 0; k++) {
+                    const itemIndex = Math.floor(Math.random() * availableItems.length);
+                    const item = availableItems.splice(itemIndex, 1)[0];
+                    item.qty = Math.floor(Math.random() * 2) + 1;
+                    currentSubtotal += item.unitPrice * item.qty;
+                    initialItems.push(item);
+                }
+
+                availableItems = [...initialItems, ...availableItems];
+
+
+                // Loop to adjust items until the total is close to the target
+                while (attempts < MAX_ITERATIONS) {
+                    const totals = calculateReceiptTotals(currentSubtotal, serviceRate, taxRate);
+                    const difference = targetTotal - totals.total;
+
+                    // Stop if within tolerance range
+                    if (Math.abs(difference) <= tolerance) {
+                        break;
+                    }
+
+                    let subtotalChangeNeeded = difference;
+                    if (serviceRate > 0) subtotalChangeNeeded /= (1 + serviceRate);
+                    subtotalChangeNeeded /= (1 + taxRate);
+
+                    const existingItems = availableItems.filter(item => item.qty > 0);
+                    let adjusted = false;
+
+                    if (existingItems.length > 0) {
+                        const itemToAdjust = existingItems[Math.floor(Math.random() * existingItems.length)];
+                        const pricePerUnit = itemToAdjust.unitPrice;
+
+                        if (difference > 0) {
+                            if (subtotalChangeNeeded > pricePerUnit * 0.5) {
+                                itemToAdjust.qty += 1;
+                                currentSubtotal += pricePerUnit;
+                                adjusted = true;
+                            }
+                        } else {
+                            if (itemToAdjust.qty > 1 && subtotalChangeNeeded < -pricePerUnit * 0.5) {
+                                itemToAdjust.qty -= 1;
+                                currentSubtotal -= pricePerUnit;
+                                adjusted = true;
+                            } else if (itemToAdjust.qty === 1 && existingItems.length > 1 && Math.abs(subtotalChangeNeeded) > pricePerUnit * 0.5) {
+                                currentSubtotal -= pricePerUnit;
+                                itemToAdjust.qty = 0;
+                                adjusted = true;
+                            }
+                        }
+                    }
+
+                    if (!adjusted && difference > 0 && availableItems.some(item => item.qty === 0)) {
+                        const candidates = availableItems.filter(item => item.qty === 0);
+                        const newItem = candidates.find(item => item.unitPrice < Math.abs(subtotalChangeNeeded * 1.5));
+
+                        if (newItem) {
+                            newItem.qty = 1;
+                            currentSubtotal += newItem.unitPrice;
+                            adjusted = true;
+                        }
+                    }
+
+                    if (!adjusted) {
+                        const expensiveItem = existingItems.length > 0 ? existingItems.reduce((max, item) => (item.unitPrice > max.unitPrice ? item : max), existingItems[0]) : null;
+
+                        if (expensiveItem) {
+                            if (difference > 0) {
+                                expensiveItem.qty += 1;
+                                currentSubtotal += expensiveItem.unitPrice;
+                            } else if (expensiveItem.qty > 1) {
+                                expensiveItem.qty -= 1;
+                                currentSubtotal -= expensiveItem.unitPrice;
+                            } else {
+                                break;
+                            }
+                        } else {
+                            break;
+                        }
+                    }
+
+                    attempts++;
+                }
+
+                usedItems = availableItems
+                    .filter(item => item.qty > 0)
+                    .map(item => ({
+                        name: item.name,
+                        qty: item.qty,
+                        price: item.unitPrice,
+                        lineTotal: item.unitPrice * item.qty
+                    }));
+
+                const finalSubtotal = usedItems.reduce((sum, item) => sum + item.lineTotal, 0);
+                const { subtotal, serviceCharge, taxAmount, total } = calculateReceiptTotals(finalSubtotal, serviceRate, taxRate);
+
+                overallActualTotal += total;
+
+                // --- HTML Generation (UNCHANGED) ---
+                const receipt = document.createElement('div');
+                receipt.className = 'receipt';
+
+                receipt.innerHTML = `
+    <div class="center"><strong>${rest.name}</strong></div>
+    <div class="center" style="font-size: 12px;">Date: ${date}</div>
+    <div class="center" style="font-size: 12px;">Payment: ${paymentType}</div>
+    <hr>
+    <div class="items">
+      <div class='item-header'>
+        <span>Item</span>
+        <span>Qty</span>
+        <span>Price</span>
+      </div>
+      ${usedItems.map(item => `
+        <div class='item-row'>
+          <span>${item.name}</span>
+          <span>${item.qty}</span>
+          <span>${item.lineTotal}</span>
+        </div>
+      `).join('')}
+    </div>
+    <hr>
+    <div class="item-summary">
+      <span>Subtotal</span>
+      <span>${subtotal}</span>
+    </div>
+    ${serviceCharge > 0 ? `
+      <div class="item-summary">
+        <span>Service (${serviceRate * 100}%)</span>
+        <span>${serviceCharge}</span>
+      </div>` : ''}
+    <div class="item-summary">
+      <span>Tax (${taxRate * 100}%)</span>
+      <span>${taxAmount}</span>
+    </div>
+    <div class="item-summary total">
+      <span>Total (Rs)</span>
+      <span>${total}</span>
+    </div>
+    <hr>
+    <div class="footer">Thank you for dining with us!</div>
+  `;
+                container.appendChild(receipt);
+            }
+
+            // Final check and message after generating all receipts
+            const overallDifference = Math.abs(overallActualTotal - totalBill);
+            const overallTolerance = Math.max(10, totalBill * 0.01);
+
+            if (overallDifference > overallTolerance) {
+                const message = `⚠️ Warning: The final combined total for all receipts (${overallActualTotal} Rs) is outside the $\\pm${overallTolerance}$ Rs tolerance range of your input (${totalBill} Rs). The difference is ${overallDifference} Rs.`;
+                const warningDiv = document.createElement('div');
+                warningDiv.style.color = 'red';
+                warningDiv.style.fontWeight = 'bold';
+                warningDiv.style.marginTop = '20px';
+                warningDiv.innerText = message;
+                container.prepend(warningDiv);
+            } else {
+                const message = `✅ Success: The final combined total for all receipts (${overallActualTotal} Rs) is within the acceptable range of your input (${totalBill} Rs).`;
+                const successDiv = document.createElement('div');
+                successDiv.style.color = 'green';
+                successDiv.style.fontWeight = 'bold';
+                successDiv.style.marginTop = '20px';
+                successDiv.innerText = message;
+                container.prepend(successDiv);
+            }
+        }
+        // --- END GENERATE RECEIPTS LOGIC ---
+
+
+        // --- DOWNLOAD PDF LOGIC (UNCHANGED) ---
+        async function downloadPDF() {
+            const { jsPDF } = window.jspdf;
+            const receipts = document.querySelectorAll(".receipt");
+
+            if (receipts.length === 0) {
+                alert("Please generate receipts first.");
+                return;
+            }
+
+            const doc = new jsPDF('p', 'mm', 'a4');
+
+            const pageH = doc.internal.pageSize.height;
+            const pageW = doc.internal.pageSize.width;
+            const receiptW = 80;
+            const margin = 10;
+
+            let x = margin;
+            let y = margin;
+
+            for (let i = 0; i < receipts.length; i++) {
+                const canvas = await html2canvas(receipts[i], { scale: 3 });
+                const imgData = canvas.toDataURL("image/png");
+                const props = doc.getImageProperties(imgData);
+
+                const receiptH = (props.height * receiptW) / props.width;
+
+                if (y + receiptH + margin > pageH) {
+                    x += receiptW + margin;
+                    y = margin;
+
+                    if (x + receiptW + margin > pageW) {
+                        doc.addPage();
+                        x = margin;
+                        y = margin;
+                    }
+                }
+
+                doc.addImage(imgData, "PNG", x, y, receiptW, receiptH);
+                y += receiptH + margin;
+            }
+
+            doc.save("receipts.pdf");
+        }
+    </script>
+
+</body>
+
+</html>
