@@ -14,19 +14,22 @@
       <p class="eyebrow">Dubizzle Labs</p>
       <h1>Monthly Reimbursement Desk</h1>
     </div>
-    <div class="identity-panel">
-      <div>
-        <span>Name</span>
-        <strong id="headerName">Muhammad Wirdan Gohar</strong>
+    <div class="header-tools">
+      <div class="identity-panel">
+        <div>
+          <span>Name</span>
+          <strong id="headerName">Muhammad Wirdan Gohar</strong>
+        </div>
+        <div>
+          <span>Employee Code</span>
+          <strong id="headerCode">61210</strong>
+        </div>
+        <div>
+          <span>Date</span>
+          <strong id="headerDate"></strong>
+        </div>
       </div>
-      <div>
-        <span>Employee Code</span>
-        <strong id="headerCode">61210</strong>
-      </div>
-      <div>
-        <span>Date</span>
-        <strong id="headerDate"></strong>
-      </div>
+      <button id="downloadAll" type="button">Download All</button>
     </div>
   </header>
 
@@ -125,6 +128,8 @@
           <div>
             <h2>Prescription Fields</h2>
             <div id="prescriptionPreview" class="prescription-preview"></div>
+            <h2 class="stacked-heading">Invoice Preview</h2>
+            <div id="invoicePreview" class="prescription-preview"></div>
           </div>
           <div>
             <h2>Form Preview</h2>
@@ -137,7 +142,7 @@
 
   <template id="reimbursementTemplate">
     <div class="paper">
-      <div class="brand-mark">zameen.com</div>
+      <div class="brand-mark"><img src="./Zameen-Logo.jpg" alt="Zameen Logo" class="brand-logo-img"></div>
       <h3></h3>
       <div class="meta-grid">
         <span>Name:</span><strong data-key="name"></strong>
