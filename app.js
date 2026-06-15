@@ -441,6 +441,7 @@ function generateMedical() {
 
   medicalRows = [{ description, amount }];
   renderPrescriptionPreview();
+  renderInvoicePreview();
   renderFormPreview("medicalFormPreview", "REIMBURSEMENT OF MEDICAL EXPENSES", medicalRows);
   $("medicalSummary").textContent = `Medical documents prepared for Rs ${money(amount)}. Amount in words: ${numberToWords(amount)}.`;
 }
@@ -448,7 +449,6 @@ function generateMedical() {
 function renderPrescriptionPreview() {
   const name = $("medicalName").value.trim() || getEmployee().name;
   const date = $("medicalDate").value || getEmployee().date;
-  const amount = Number($("medicalAmount").value || 0);
   $("prescriptionPreview").innerHTML = `
     <div class="prescription-sheet">
       <h3>Jinnah Hospital<br>Doctor's Prescription</h3>
@@ -456,7 +456,7 @@ function renderPrescriptionPreview() {
         <strong>Patient Name:</strong><span>${name}</span>
         <strong>Date:</strong><span>${displayDate(date)}</span>
         <strong>Patient ID:</strong><span>JH-2025-1107-09</span>
-        <strong>Amount:</strong><span>Rs ${money(amount)}</span>
+        <strong>Doctor:</strong><span>Dr Iqbal Mehmood</span>
       </div>
       <table>
         <thead><tr><th>Medicine</th><th>Dose</th><th>Instructions</th><th>Qty</th></tr></thead>
@@ -466,6 +466,60 @@ function renderPrescriptionPreview() {
       <p>Doctor Signature: ________________________</p>
     </div>
   `;
+}
+
+function renderInvoicePreview() {
+  const name = $("medicalName").value.trim() || getEmployee().name;
+  const date = $("medicalDate").value || getEmployee().date;
+  const amount = Number($("medicalAmount").value || 0);
+  const rows = getInvoiceRows(amount);
+
+  $("invoicePreview").innerHTML = `
+    <div class="invoice-sheet">
+      <header>
+        <div>
+          <h3>Jinnah Hospital</h3>
+          <p>Medical Invoice</p>
+        </div>
+        <strong>Rs ${money(amount)}</strong>
+      </header>
+      <div class="invoice-meta">
+        <span>Patient Name</span><strong>${name}</strong>
+        <span>Invoice Date</span><strong>${displayDate(date)}</strong>
+        <span>Patient ID</span><strong>JH-2025-1107-09</strong>
+        <span>Reference</span><strong>OPD / Pharmacy</strong>
+      </div>
+      <table>
+        <thead><tr><th>Description</th><th>Qty</th><th>Amount (PKR)</th></tr></thead>
+        <tbody>
+          ${rows.map((row) => `<tr><td>${row.description}</td><td>${row.qty}</td><td>${money(row.amount)}</td></tr>`).join("")}
+        </tbody>
+        <tfoot><tr><td colspan="2">Total Payable</td><td>${money(amount)}</td></tr></tfoot>
+      </table>
+    </div>
+  `;
+}
+
+function getInvoiceRows(total) {
+  const consultation = Math.round(total * 0.28);
+  const medicinesAmount = Math.round(total * 0.54);
+  const lab = total - consultation - medicinesAmount;
+  return [
+    { description: "Doctor consultation and examination", qty: 1, amount: consultation },
+    { description: "Prescribed medicines and pharmacy items", qty: 1, amount: medicinesAmount },
+    { description: "Medical supplies / diagnostics", qty: 1, amount: lab }
+  ];
+}
+
+function refreshMedicalPreviews() {
+  const amount = Number($("medicalAmount").value || 0);
+  const description = $("medicalDescription").value.trim() || "Prescription and medical bill";
+  medicalRows = amount ? [{ description, amount }] : [];
+  renderPrescriptionPreview();
+  renderInvoicePreview();
+  if (medicalRows.length) {
+    renderFormPreview("medicalFormPreview", "REIMBURSEMENT OF MEDICAL EXPENSES", medicalRows);
+  }
 }
 
 async function downloadReceipts(containerSelector, filename) {
@@ -700,7 +754,6 @@ function fillPrescriptionAndInvoice(doc, name, date, amount) {
   page1.drawRectangle({ x: 430, y: 724, width: 112, height: 16, color: PDFLib.rgb(1, 1, 1) });
   drawText(page1, name, 146, 728, 10);
   drawText(page1, displayDate(date), 431, 728, 10);
-  drawText(page1, `Amount: Rs ${money(amount)}`, 431, 707, 10);
 }
 
 async function downloadFuelForm() {
@@ -834,6 +887,10 @@ function bindEvents() {
       if (fuelRows.length) renderFuelFormPreview(getFuelDisplayRows(fuelRows));
       if (medicalRows.length) renderFormPreview("medicalFormPreview", "REIMBURSEMENT OF MEDICAL EXPENSES", medicalRows);
     });
+  });
+
+  ["medicalName", "medicalDate", "medicalAmount", "medicalDescription"].forEach((id) => {
+    $(id).addEventListener("input", refreshMedicalPreviews);
   });
 
   $("generateEntertainment").addEventListener("click", generateEntertainment);
