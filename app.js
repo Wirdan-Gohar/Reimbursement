@@ -417,9 +417,9 @@ function renderFuelFormPreview(rows) {
         <thead><tr><th>Detail of Claim</th><th>Month</th><th>Amount (PKR)</th></tr></thead>
         <tbody>
           ${Array.from({ length: 7 }, (_, index) => {
-            const row = rows[index];
-            return row ? `<tr><td>${row.description}</td><td>${row.month}</td><td>${money(row.amount, 2)}</td></tr>` : "<tr><td></td><td></td><td></td></tr>";
-          }).join("")}
+    const row = rows[index];
+    return row ? `<tr><td>${row.description}</td><td>${row.month}</td><td>${money(row.amount, 2)}</td></tr>` : "<tr><td></td><td></td><td></td></tr>";
+  }).join("")}
         </tbody>
         <tfoot>
           <tr>
@@ -577,8 +577,8 @@ async function createReceiptGridPdfBytes(containerSelector, perPage) {
   const doc = new jsPDF("p", "mm", "a4");
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 10;
-  const gap = 8;
+  const margin = 8;
+  const gap = 6;
   const columns = 2;
   const rowsPerPage = Math.ceil(perPage / columns);
   const cellWidth = (pageWidth - margin * 2 - gap) / columns;
@@ -736,7 +736,7 @@ async function createStandardFormDoc(kind, rows, options = {}) {
   drawText(page, displayDate(employee.date), 382, 192, 10);
 
   if (kind === "medical" && options.includePrescription) {
-    const prescriptionDoc = await createPrescriptionDoc();
+    const prescriptionDoc = await createMedicalDocumentsDoc();
     const prescriptionPageIndexes = prescriptionDoc.getPages().map((_, index) => index);
     const copiedPages = await doc.copyPages(prescriptionDoc, prescriptionPageIndexes);
     copiedPages.forEach(p => doc.addPage(p));
@@ -773,12 +773,12 @@ async function createFuelFormDoc() {
   const doc = await loadTemplate(TEMPLATES.fuel);
   const page = doc.getPages()[0];
 
-  drawText(page, employee.name, 145, 672, 9);
-  drawText(page, displayDate(employee.date), 379, 672, 9);
-  drawText(page, employee.code, 145, 647, 9);
-  drawText(page, employee.company, 379, 647, 9);
-  drawText(page, employee.designation, 145, 622, 9);
-  drawText(page, employee.department, 403, 622, 9);
+  drawText(page, employee.name, 154, 686, 9);
+  drawText(page, displayDate(employee.date), 379, 686, 9);
+  drawText(page, employee.code, 154, 661, 9);
+  drawText(page, employee.company, 379, 661, 9);
+  drawText(page, employee.designation, 154, 641, 9);
+  drawText(page, employee.department, 403, 641, 9);
 
   const displayRows = getFuelDisplayRows(fuelRows);
   displayRows.forEach((row, index) => {
@@ -788,20 +788,31 @@ async function createFuelFormDoc() {
     drawText(page, money(row.amount, 2), 457, y, 8.5);
   });
 
-  drawWrapped(page, numberToWords(total), 169, 366, 44, 18, 9, 2);
-  drawText(page, money(total, 2), 455, 366, 10);
+  drawWrapped(page, numberToWords(total), 169, 381, 44, 18, 9, 2);
+  drawText(page, money(total, 2), 455, 371, 10);
 
   return doc;
 }
 
 async function downloadPrescription() {
   try {
-    const doc = await createPrescriptionDoc();
-    const bytes = await doc.save();
+    const bytes = await createMedicalDocumentsPdfBytes();
+    if (!bytes) return;
     saveBytes(bytes, "prescription-medical-bill-filled.pdf", "application/pdf");
   } catch (error) {
     alert(`Unable to create prescription PDF: ${error.message}`);
   }
+}
+
+async function createMedicalDocumentsPdfBytes() {
+  refreshMedicalPreviews();
+  return createHtmlPagesPdfBytes("#prescriptionPreview .prescription-sheet, #invoicePreview .invoice-sheet");
+}
+
+async function createMedicalDocumentsDoc() {
+  const bytes = await createMedicalDocumentsPdfBytes();
+  if (!bytes) throw new Error("Could not create medical documents.");
+  return PDFLib.PDFDocument.load(bytes);
 }
 
 async function createPrescriptionDoc() {
@@ -838,11 +849,11 @@ async function downloadAllDocuments() {
   try {
     const combined = await PDFLib.PDFDocument.create();
     const entertainmentForm = await createStandardFormDoc("entertainment", formRowsFromEntertainment(entertainmentRows));
-    const entertainmentSlips = await createReceiptGridPdfBytes("#entReceipts .receipt", 4);
+    const entertainmentSlips = await createReceiptGridPdfBytes("#entReceipts .receipt", 6);
     const fuelForm = await createFuelFormDoc();
     const fuelSlips = await createHtmlPagesPdfBytes("#fuelReceipts .fuel-page");
     const medicalForm = await createStandardFormDoc("medical", medicalRows);
-    const prescription = await createPrescriptionDoc();
+    const prescription = await createMedicalDocumentsPdfBytes();
 
     await appendDocument(combined, entertainmentForm);
     await appendDocument(combined, entertainmentSlips);
@@ -894,7 +905,7 @@ function bindEvents() {
   });
 
   $("generateEntertainment").addEventListener("click", generateEntertainment);
-  $("downloadEntertainmentReceipts").addEventListener("click", () => downloadReceiptGrid("#entReceipts .receipt", "entertainment-slips.pdf", 4));
+  $("downloadEntertainmentReceipts").addEventListener("click", () => downloadReceiptGrid("#entReceipts .receipt", "entertainment-slips.pdf", 6));
   $("downloadEntertainmentForm").addEventListener("click", () => downloadStandardForm("entertainment", formRowsFromEntertainment(entertainmentRows), "entertainment-reimbursement-filled.pdf"));
 
   $("generateFuel").addEventListener("click", generateFuel);

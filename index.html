@@ -55,7 +55,7 @@
         <div class="controls-grid">
           <label>From <input id="entStartDate" type="date"></label>
           <label>To <input id="entEndDate" type="date"></label>
-          <label>Total Bill (Rs) <input id="entTotal" type="number" min="100" step="1" value="12000"></label>
+          <label>Total Bill (Rs) <input id="entTotal" type="number" min="100" step="1" value="32000"></label>
           <label>No. of Slips <input id="entCount" type="number" min="1" step="1" value="6"></label>
         </div>
         <div class="actions">
@@ -81,8 +81,8 @@
           <label>From <input id="fuelStartDate" type="date"></label>
           <label>To <input id="fuelEndDate" type="date"></label>
           <label>Total Bill (Rs) <input id="fuelTotal" type="number" min="1" step="0.01" value="54000"></label>
-          <label>Price per Litre (Rs) <input id="fuelPrice" type="number" min="1" step="0.01" value="268.68"></label>
-          <label>No. of Slips <input id="fuelCount" type="number" min="1" step="1" value="8"></label>
+          <label>Price per Litre (Rs) <input id="fuelPrice" type="number" min="1" step="0.01" value="310.68"></label>
+          <label>No. of Slips <input id="fuelCount" type="number" min="1" step="1" value="6"></label>
           <label>Station Brand
             <select id="fuelBrand">
               <option value="shell" selected>Shell</option>
@@ -115,7 +115,7 @@
         <div class="controls-grid">
           <label>Patient Name <input id="medicalName" type="text" value="Muhammad Wirdan Gohar"></label>
           <label>Prescription Date <input id="medicalDate" type="date"></label>
-          <label>Amount (Rs) <input id="medicalAmount" type="number" min="1" step="1" value="5000"></label>
+          <label>Amount (Rs) <input id="medicalAmount" type="number" min="1" step="1" value="23000"></label>
           <label>Description <input id="medicalDescription" type="text" value="Prescription and medical bill"></label>
         </div>
         <div class="actions">
@@ -154,11 +154,18 @@
       </div>
       <table>
         <thead>
-          <tr><th>Sr.No</th><th>Description</th><th>Amount (PKR)</th></tr>
+          <tr>
+            <th>Sr.No</th>
+            <th>Description</th>
+            <th>Amount (PKR)</th>
+          </tr>
         </thead>
         <tbody></tbody>
         <tfoot>
-          <tr><td colspan="2">TOTAL PKR.</td><td data-key="total"></td></tr>
+          <tr>
+            <td colspan="2">TOTAL PKR.</td>
+            <td data-key="total"></td>
+          </tr>
         </tfoot>
       </table>
       <p><span>Amount in Words:</span> <strong data-key="words"></strong></p>
