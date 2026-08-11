@@ -29,6 +29,7 @@
           <strong id="headerDate"></strong>
         </div>
       </div>
+      <button id="previewAll" type="button" class="secondary">Preview PDF</button>
       <button id="downloadAll" type="button">Download All</button>
     </div>
   </header>
@@ -120,7 +121,7 @@
         </div>
         <div class="actions">
           <button id="generateMedical" type="button">Prepare Medical Documents</button>
-          <button id="downloadPrescription" type="button" class="secondary">Download Prescription PDF</button>
+          <button id="downloadPrescription" type="button" class="secondary">Download Prescription & Invoice PDF</button>
           <button id="downloadMedicalForm" type="button" class="secondary">Download Filled Form</button>
         </div>
         <div class="summary-strip" id="medicalSummary"></div>
@@ -139,6 +140,14 @@
       </section>
     </section>
   </main>
+
+  <dialog id="pdfPreviewDialog" class="pdf-preview-dialog" aria-label="Combined reimbursement PDF preview">
+    <div class="pdf-preview-toolbar">
+      <strong>Print Preview</strong>
+      <button id="closePdfPreview" type="button" class="secondary">Close</button>
+    </div>
+    <iframe id="pdfPreviewFrame" title="Combined reimbursement PDF preview"></iframe>
+  </dialog>
 
   <template id="reimbursementTemplate">
     <div class="paper">
