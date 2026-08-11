@@ -66,9 +66,14 @@ h2 {
 
 .identity-panel {
   display: grid;
-  grid-template-columns: repeat(3, minmax(120px, 1fr));
+  grid-template-columns: repeat(3, minmax(120px, 1fr)) auto;
   gap: 10px;
-  min-width: 460px;
+  min-width: 600px;
+}
+
+#downloadAllDocuments {
+  min-width: 132px;
+  align-self: stretch;
 }
 
 .identity-panel div,
@@ -284,39 +289,33 @@ button.secondary {
 
 .fuel-page {
   width: min(100%, 760px);
-  padding: 18px;
+  padding: 20px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #fff;
 }
 
-.fuel-page-header {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 12px;
-}
-
 .fuel-logo {
-  width: 72px;
-  max-height: 42px;
+  width: 88px;
+  max-height: 48px;
   object-fit: contain;
 }
 
 .fuel-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(220px, 1fr));
-  gap: 12px;
+  gap: 18px;
 }
 
 .fuel-slip {
   position: relative;
-  min-height: 150px;
+  min-height: 250px;
   border: 1px dashed #c5cbd3;
   border-radius: 8px;
-  padding: 10px;
+  padding: 18px;
   background: linear-gradient(180deg, #fff, #fafafa);
-  font-size: 13px;
+  font-size: 15px;
+  line-height: 1.45;
 }
 
 .fuel-slip strong {
@@ -325,9 +324,10 @@ button.secondary {
 
 .fuel-slip .amount {
   position: absolute;
-  right: 10px;
-  bottom: 10px;
+  right: 18px;
+  bottom: 16px;
   font-weight: 900;
+  font-size: 17px;
 }
 
 .muted {
@@ -430,6 +430,57 @@ button.secondary {
   font-weight: 500;
 }
 
+.fuel-claim-table col:first-child {
+  width: 62%;
+}
+
+.fuel-claim-table col:nth-child(2) {
+  width: 19%;
+}
+
+.fuel-claim-table col:last-child {
+  width: 19%;
+}
+
+.paper .fuel-claim-table th:first-child,
+.paper .fuel-claim-table td:first-child {
+  width: auto;
+  text-align: left;
+}
+
+.paper .fuel-claim-table th:nth-child(2),
+.paper .fuel-claim-table td:nth-child(2) {
+  text-align: center;
+}
+
+.paper .fuel-claim-table th:last-child,
+.paper .fuel-claim-table td:last-child {
+  width: auto;
+  text-align: right;
+}
+
+.fuel-form-total {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 116px;
+  gap: 24px;
+  align-items: start;
+}
+
+.fuel-form-total .total {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px;
+  align-items: end;
+}
+
+.fuel-form-total .total strong {
+  min-height: 36px;
+  padding: 14px 6px 3px;
+  border: 1px solid #111;
+  text-align: right;
+  font-weight: 800;
+}
+
 .signature-lines {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -485,6 +536,14 @@ button.secondary {
 
 .prescription-sheet th {
   background: #d7d7d7;
+}
+
+.tab-panel.pdf-capture-panel {
+  position: fixed;
+  top: 0;
+  left: -12000px;
+  display: block;
+  width: 1200px;
 }
 
 @media (max-width: 1100px) {

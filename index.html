@@ -27,6 +27,7 @@
         <span>Date</span>
         <strong id="headerDate"></strong>
       </div>
+      <button id="downloadAllDocuments" type="button">Download All</button>
     </div>
   </header>
 
@@ -57,6 +58,7 @@
         </div>
         <div class="actions">
           <button id="generateEntertainment" type="button">Generate Slips & Form</button>
+          <button id="downloadEntertainmentAll" type="button" aria-label="Download all entertainment documents">Download</button>
           <button id="downloadEntertainmentReceipts" type="button" class="secondary">Download Slips PDF</button>
           <button id="downloadEntertainmentForm" type="button" class="secondary">Download Filled Form</button>
         </div>
@@ -79,7 +81,7 @@
           <label>To <input id="fuelEndDate" type="date"></label>
           <label>Total Bill (Rs) <input id="fuelTotal" type="number" min="1" step="0.01" value="54000"></label>
           <label>Price per Litre (Rs) <input id="fuelPrice" type="number" min="1" step="0.01" value="268.68"></label>
-          <label>No. of Slips <input id="fuelCount" type="number" min="1" step="1" value="8"></label>
+          <label>No. of Slips <input id="fuelCount" type="number" min="1" step="1" value="6"></label>
           <label>Station Brand
             <select id="fuelBrand">
               <option value="shell" selected>Shell</option>
@@ -92,6 +94,7 @@
         </div>
         <div class="actions">
           <button id="generateFuel" type="button">Generate Slips & Form</button>
+          <button id="downloadFuelAll" type="button" aria-label="Download all fuel documents">Download</button>
           <button id="downloadFuelReceipts" type="button" class="secondary">Download Slips PDF</button>
           <button id="downloadFuelForm" type="button" class="secondary">Download Filled Form</button>
         </div>
@@ -117,6 +120,7 @@
         </div>
         <div class="actions">
           <button id="generateMedical" type="button">Prepare Medical Documents</button>
+          <button id="downloadMedicalAll" type="button" aria-label="Download all medical documents">Download</button>
           <button id="downloadPrescription" type="button" class="secondary">Download Prescription PDF</button>
           <button id="downloadMedicalForm" type="button" class="secondary">Download Filled Form</button>
         </div>
@@ -149,11 +153,18 @@
       </div>
       <table>
         <thead>
-          <tr><th>Sr.No</th><th>Description</th><th>Amount (PKR)</th></tr>
+          <tr>
+            <th>Sr.No</th>
+            <th>Description</th>
+            <th>Amount (PKR)</th>
+          </tr>
         </thead>
         <tbody></tbody>
         <tfoot>
-          <tr><td colspan="2">TOTAL PKR.</td><td data-key="total"></td></tr>
+          <tr>
+            <td colspan="2">TOTAL PKR.</td>
+            <td data-key="total"></td>
+          </tr>
         </tfoot>
       </table>
       <p><span>Amount in Words:</span> <strong data-key="words"></strong></p>
